@@ -1,50 +1,38 @@
-# JavaScript Weekly Exercises
+# Week 5 · Inventory report
 
-## Run
-
-Requires Node.js 18 or later. From this directory:
+Use Node.js 22 or later. From the repository root run
 
 ```sh
+cd week-5
+npm ci
 npm test
+node dist/cli.js example.json
+node dist/cli.js example.json csv > report.csv
 ```
 
-## Exercise notes
+The test command builds the project first. Use `npm run build` to compile without running tests.
 
-1. `getUserSummary` uses nested object and array destructuring to extract the needed fields.
-2. `getUniqueSortedTags` flattens tags, uses `Set` for uniqueness, then sorts alphabetically.
-3. `Map` is suitable for the SKU index because each SKU is a key, lookup is direct, and the product value can remain an object. A plain object also works for string keys, but `Map` has a clear key/value API and a reliable `size` property.
-4. The inventory module keeps its state private in a `Map`, validates inputs, and returns copies so callers cannot mutate stored records accidentally.
-5. The subclasses share a `send()` interface through inheritance. That is useful when they share recipient/message state and are used polymorphically. If only formatting differs and there is no shared state, simple functions are lighter and easier to test.
-6. With three 100 ms operations, sequential execution takes about 300 ms; `Promise.all` takes about 100 ms because all timers run concurrently. Actual measurements vary with machine and event-loop load. Example:
+## Input and output
 
-```js
-const started = Date.now();
-for (const value of ["A", "B", "C"]) await delayResult(value, 100);
-console.log("sequential ms:", Date.now() - started);
+Run `node dist/cli.js <file.json> [json|csv]`. The input must be a UTF-8 JSON array. Each product needs a unique nonblank string id and a nonnegative safe integer quantity. Additional fields are ignored. IDs are case-sensitive.
 
-const parallelStarted = Date.now();
-await Promise.all(["A", "B", "C"].map((value) => delayResult(value, 100)));
-console.log("parallel ms:", Date.now() - parallelStarted);
+```json
+[{"id":"pen","quantity":12},{"id":"book","quantity":0}]
 ```
 
-7. `Promise.allSettled` waits for all five outcomes; filtering by `status` separates values from errors without short-circuiting.
-8. Expected output:
+The default JSON output contains one summary row. The same row becomes the first data line in CSV.
 
-```text
-start
-end
-promise
-timeout
+```json
+[{"products":2,"units":12,"outOfStock":1}]
 ```
 
-Synchronous code runs first. Promise callbacks run as microtasks before timer callbacks, so `promise` appears before `timeout`.
+Products counts distinct IDs, units sums quantities and outOfStock counts zero quantities. An empty array yields three zeros. The whole input must fit in memory.
 
-## Three refactors after review
+Timing goes to stderr, so redirecting stdout saves only the report. Bad arguments, unreadable files, invalid JSON, duplicate IDs, invalid products or an unsafe total produce an error on stderr and exit code 1. No partial report is printed.
 
-1. Renamed generic variables to `productIndex`, `primaryRole`, and `threshold` so each name communicates its purpose.
-2. Moved inventory behavior into `createInventory` and kept the backing `Map` private, instead of duplicating SKU searches across functions.
-3. Centralized inventory input validation in `validateItem` and reused it when loading initial data and adding new items.
+## Code map
 
-## End-of-week note
-
-This week I practiced destructuring, Set and Map, module design, class interfaces, promises, partial failure handling, and event-loop ordering. I used tests to confirm the expected behavior and refactored naming, state ownership, and validation after review. Next, I want to apply these patterns in a small feature that consumes a real API and handles network failures.
+- Exercises 1–3 are in `src/generics.ts`. Retry counts the initial call and waits a fixed number of milliseconds between attempts. Pagination starts at page 1.
+- Exercise 4 is in `src/exporters.ts`. The CSV exporter doubles embedded quotes and quotes fields containing commas, quotes or line breaks.
+- Exercises 5–6 use the timing decorator on `InventoryReport.generate` in `src/report.ts`. The CLI entry point is `src/cli.ts`.
+- `tests.mjs` tests the utilities and invokes the compiled CLI as a child process.
