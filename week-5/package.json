@@ -1,0 +1,14 @@
+{
+  "name": "week-5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test tests.mjs",
+    "report": "node dist/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
