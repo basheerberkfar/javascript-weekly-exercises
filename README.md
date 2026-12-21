@@ -1,50 +1,41 @@
-# JavaScript Weekly Exercises
+# Week 6 · HTTP API
 
-## Run
-
-Requires Node.js 18 or later. From this directory:
+Node.js 22.17+ or 24+. Strict TypeScript with node:http and no framework. Run from week-6.
 
 ```sh
+npm ci
 npm test
+npm start
 ```
 
-## Exercise notes
+Tests compile first. For a build without tests run `npm run build`. The server binds to 127.0.0.1 on port 3000 by default. Override PORT or DATA_FILE through the environment. Stop with Ctrl+C. SIGINT and SIGTERM stop new connections and let active requests and pending writes finish. Two process signal tests are skipped on Windows because child process signals behave differently there.
 
-1. `getUserSummary` uses nested object and array destructuring to extract the needed fields.
-2. `getUniqueSortedTags` flattens tags, uses `Set` for uniqueness, then sorts alphabetically.
-3. `Map` is suitable for the SKU index because each SKU is a key, lookup is direct, and the product value can remain an object. A plain object also works for string keys, but `Map` has a clear key/value API and a reliable `size` property.
-4. The inventory module keeps its state private in a `Map`, validates inputs, and returns copies so callers cannot mutate stored records accidentally.
-5. The subclasses share a `send()` interface through inheritance. That is useful when they share recipient/message state and are used polymorphically. If only formatting differs and there is no shared state, simple functions are lighter and easier to test.
-6. With three 100 ms operations, sequential execution takes about 300 ms; `Promise.all` takes about 100 ms because all timers run concurrently. Actual measurements vary with machine and event-loop load. Example:
+## Routes
 
-```js
-const started = Date.now();
-for (const value of ["A", "B", "C"]) await delayResult(value, 100);
-console.log("sequential ms:", Date.now() - started);
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | /health | Status ok |
+| GET | /time | UTC time in ISO 8601 format |
+| POST | /echo | Echo any valid JSON value |
+| POST | /items | 201 and Location. Requires a nonblank string name and a positive numeric price |
+| GET | /items/:id | One item or 404 |
+| GET | /items?page=1&limit=10&sort=-price | Page of items. Sort by name or price, prefix with - for descending |
+| GET, POST | /notes | List or create notes |
+| GET, PUT, DELETE | /notes/:id | Read, replace or delete a note |
 
-const parallelStarted = Date.now();
-await Promise.all(["A", "B", "C"].map((value) => delayResult(value, 100)));
-console.log("parallel ms:", Date.now() - parallelStarted);
+See [Notes API contract](notes-api-contract.md) for examples and pagination rules. Both collections use the same paging format. Unknown routes return 404. Unsupported methods return 405 with Allow. JSON bodies are limited to 64 KiB. Invalid fields produce a 400 response with a fields object.
+
+## Try it in another PowerShell terminal
+
+```powershell
+$base = 'http://127.0.0.1:3000'
+Invoke-RestMethod "$base/health"
+$item = Invoke-RestMethod "$base/items" -Method Post -ContentType 'application/json' -Body '{"name":"Book","price":3}'
+Invoke-RestMethod "$base/items/$($item.id)"
+Invoke-RestMethod "$base/items?sort=-price&limit=5"
+Invoke-RestMethod "$base/notes" -Method Post -ContentType 'application/json' -Body '{"title":"Review","body":"Check tests"}'
 ```
 
-7. `Promise.allSettled` waits for all five outcomes; filtering by `status` separates values from errors without short-circuiting.
-8. Expected output:
+## Storage
 
-```text
-start
-end
-promise
-timeout
-```
-
-Synchronous code runs first. Promise callbacks run as microtasks before timer callbacks, so `promise` appears before `timeout`.
-
-## Three refactors after review
-
-1. Renamed generic variables to `productIndex`, `primaryRole`, and `threshold` so each name communicates its purpose.
-2. Moved inventory behavior into `createInventory` and kept the backing `Map` private, instead of duplicating SKU searches across functions.
-3. Centralized inventory input validation in `validateItem` and reused it when loading initial data and adding new items.
-
-## End-of-week note
-
-This week I practiced destructuring, Set and Map, module design, class interfaces, promises, partial failure handling, and event-loop ordering. I used tests to confirm the expected behavior and refactored naming, state ownership, and validation after review. Next, I want to apply these patterns in a small feature that consumes a real API and handles network failures.
+The first successful write creates data/db.json. The storage module queues writes and replaces the file via a temporary file. Use one process per file. This exercise reads the full data set into memory. Tests use temporary directories.

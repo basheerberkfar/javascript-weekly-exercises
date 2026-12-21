@@ -1,9 +1,14 @@
 {
-  "name": "javascript-weekly-exercises",
-  "version": "1.0.0",
+  "name": "week-6",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "build": "tsc",
+    "test": "npm run build && node --test tests.mjs",
+    "start": "node dist/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   }
 }
